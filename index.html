@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Customer Experience Survey (Captcha Demo)</title>
+<style>
+  :root{
+    --bg:#f4f1ea; --card:#fffdf8; --ink:#1f2328; --muted:#6a6f76; --line:#e2ddd0;
+    --accent:#1f6f5c; --accent-ink:#fff; --bad:#b3261e; --ok:#1f7a3d;
+    --radius:14px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh;display:flex;justify-content:center;padding:32px 16px}
+  main{width:100%;max-width:640px}
+  header.top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px}
+  header.top b{font-size:15px;letter-spacing:.02em}
+  header.top span{color:var(--muted);font-size:14px}
+  .bar{height:6px;background:var(--line);border-radius:99px;overflow:hidden;margin-bottom:20px}
+  .bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .35s ease}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:28px;box-shadow:0 1px 0 rgba(0,0,0,.03)}
+  h1{font-size:24px;margin:0 0 6px;line-height:1.25}
+  p.lead{color:var(--muted);margin:0 0 22px}
+  .tag{display:inline-block;font-size:12px;font-weight:600;color:var(--accent);background:#e3f0ec;border-radius:99px;padding:2px 10px;margin-bottom:10px}
+  .tag.cap{color:#8a4b00;background:#fdeccd}
+  label.f{display:block;font-weight:600;margin:16px 0 6px;font-size:15px}
+  input[type=text],input[type=email],input[type=number],select,textarea{width:100%;font:inherit;padding:10px 12px;border:1px solid #cfc9ba;border-radius:10px;background:#fff;color:var(--ink)}
+  textarea{min-height:110px;resize:vertical}
+  input:focus,select:focus,textarea:focus,button:focus-visible{outline:3px solid #9fd0c2;outline-offset:1px}
+  .opts{display:grid;gap:8px}
+  .opt{display:flex;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;cursor:pointer}
+  .opt:has(input:checked){border-color:var(--accent);background:#eef7f4}
+  table.lk{width:100%;border-collapse:collapse;font-size:14px}
+  table.lk th{font-weight:500;color:var(--muted);text-align:center;padding:4px}
+  table.lk td{padding:10px 4px;border-top:1px solid var(--line);text-align:center}
+  table.lk td:first-child{text-align:left;font-weight:500}
+  .scale{display:grid;grid-template-columns:repeat(11,1fr);gap:4px}
+  .scale label{text-align:center;border:1px solid var(--line);border-radius:8px;padding:8px 0;cursor:pointer;background:#fff;font-size:14px}
+  .scale input{position:absolute;opacity:0}
+  .scale label:has(input:checked){background:var(--accent);color:#fff;border-color:var(--accent)}
+  .scale label:has(input:focus-visible){outline:3px solid #9fd0c2}
+  .nav{display:flex;justify-content:space-between;align-items:center;margin-top:26px;gap:12px}
+  button{font:inherit;cursor:pointer;border-radius:10px;padding:10px 20px;border:1px solid var(--line);background:#fff;color:var(--ink)}
+  button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  .hint{color:var(--muted);font-size:13px}
+  .err{color:var(--bad);font-size:14px;min-height:20px;margin-top:8px}
+  .okmsg{color:var(--ok);font-weight:600}
+
+  /* captcha shell */
+  .cap-box{border:1px solid #cfc9ba;border-radius:12px;padding:16px;background:#fff}
+  .cap-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;font-size:14px;color:var(--muted)}
+  .cap-head button{padding:4px 10px;font-size:13px}
+  .cap-row{display:flex;gap:10px;margin-top:12px;align-items:center;flex-wrap:wrap}
+  .cap-row input{flex:1;min-width:140px}
+  /* 1 checkbox */
+  .robot{display:flex;align-items:center;gap:14px;border:1px solid #cfc9ba;border-radius:8px;padding:14px 16px;background:#fafafa;max-width:320px}
+  .robot .box{width:28px;height:28px;border:2px solid #8b9096;border-radius:5px;background:#fff;display:grid;place-items:center;cursor:pointer;flex:none}
+  .robot .box:hover{border-color:var(--accent)}
+  .robot .spin{width:20px;height:20px;border:3px solid #d5d9dd;border-top-color:var(--accent);border-radius:50%;animation:sp .8s linear infinite}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  .robot .tick{color:var(--ok);font-size:22px;font-weight:700}
+  .hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
+  /* 2 text */
+  canvas.txt{border-radius:8px;border:1px solid var(--line);width:100%;max-width:240px;height:auto;display:block}
+  /* 3 grid */
+  .prompt{background:#1a73e8;color:#fff;border-radius:8px;padding:12px 14px;margin-bottom:10px}
+  .prompt small{display:block;opacity:.85}
+  .prompt b{font-size:20px}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;max-width:300px}
+  .tile{aspect-ratio:1;display:grid;place-items:center;font-size:40px;background:#f0f3f6;border:0;border-radius:4px;position:relative;padding:0;transition:transform .1s}
+  .tile[aria-pressed=true]{transform:scale(.86)}
+  .tile[aria-pressed=true]::after{content:"✓";position:absolute;top:-4px;left:-4px;width:22px;height:22px;border-radius:50%;background:#1a73e8;color:#fff;font-size:13px;display:grid;place-items:center}
+  /* 4 slider puzzle */
+  .puz{position:relative;width:300px;max-width:100%;height:150px;border-radius:8px;overflow:hidden;user-select:none;touch-action:none}
+  .puz canvas{position:absolute;top:0;left:0}
+  .puz .piece{will-change:transform;filter:drop-shadow(0 0 3px rgba(0,0,0,.5))}
+  .track{position:relative;width:300px;max-width:100%;height:40px;background:#eceff1;border-radius:99px;margin-top:10px;touch-action:none}
+  .track .fill{position:absolute;inset:0 auto 0 0;width:40px;background:#cfe6df;border-radius:99px}
+  .track .knob{position:absolute;top:2px;left:2px;width:36px;height:36px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;cursor:grab;user-select:none}
+  .track .lbl{position:absolute;inset:0;display:grid;place-items:center;font-size:13px;color:var(--muted);pointer-events:none}
+  /* 5 rotate */
+  .dial{width:140px;height:140px;border-radius:50%;border:3px solid #cfc9ba;display:grid;place-items:center;font-size:72px;background:#f6f8fa;overflow:hidden;margin:0 auto}
+  .dial span{display:block;transition:transform 40ms linear}
+  input[type=range]{width:100%}
+  .result{margin-top:10px;font-size:14px;min-height:20px}
+  .result.bad{color:var(--bad)} .result.good{color:var(--ok);font-weight:600}
+  dl.sum{display:grid;grid-template-columns:150px 1fr;gap:6px 14px;font-size:14px;margin:0}
+  dl.sum dt{color:var(--muted)} dl.sum dd{margin:0;word-break:break-word}
+  @media (max-width:520px){.card{padding:20px}.scale{grid-template-columns:repeat(6,1fr)}dl.sum{grid-template-columns:1fr}}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important;animation-duration:2s!important}}
+</style>
+</head>
+<body>
+<main>
+  <header class="top"><b>Northwind Customer Survey</b><span id="count"></span></header>
+  <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i id="fill"></i></div>
+  <form class="card" id="card" novalidate></form>
+  <p class="hint" style="text-align:center;margin-top:14px">Demo project: nothing is sent anywhere. Answers stay in your browser.</p>
+</main>
+
+<script>
+"use strict";
+/* ============================================================
+   Tiny helpers
+   ============================================================ */
+const $ = (s, r = document) => r.querySelector(s);
+const rnd = (a, b) => Math.floor(Math.random() * (b - a + 1)) + a;
+const pick = a => a[rnd(0, a.length - 1)];
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = rnd(0, i); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+/* Behaviour signals shared by the captchas (mouse/keyboard/touch activity, time on page) */
+const signals = { moves: 0, keys: 0, t0: performance.now() };
+addEventListener("pointermove", () => signals.moves++, { passive: true });
+addEventListener("keydown", () => signals.keys++, { passive: true });
+
+/* ============================================================
+   CAPTCHA MECHANISMS
+   Each mount(el, done) renders into el and calls done(true) once solved.
+   ============================================================ */
+const Captcha = {};
+
+/* 1) "I'm not a robot" checkbox. The click is only the trigger: what is really scored
+      is behaviour (pointer movement before the click, time on page) plus a honeypot
+      field that humans can't see but naive bots fill in. */
+Captcha.checkbox = (el, done) => {
+  el.innerHTML = `
+    <div class="robot">
+      <div class="box" role="checkbox" tabindex="0" aria-checked="false" aria-label="I'm not a robot"></div>
+      <span>I'm not a robot</span>
+    </div>
+    <input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+    <div class="result" aria-live="polite"></div>`;
+  const box = $(".box", el), res = $(".result", el), hp = $(".hp", el);
+  let busy = false, passed = false;
+  const run = () => {
+    if (busy || passed) return;
+    busy = true; res.textContent = ""; res.className = "result";
+    box.innerHTML = '<div class="spin"></div>';
+    setTimeout(() => {
+      const timeOnPage = performance.now() - signals.t0;
+      const interacted = signals.moves >= 3 || signals.keys >= 1;
+      const human = interacted && timeOnPage > 1500 && hp.value === "";
+      busy = false;
+      if (human) {
+        passed = true; box.innerHTML = '<span class="tick">✓</span>'; box.setAttribute("aria-checked", "true");
+        res.textContent = "Verified."; res.className = "result good"; done(true);
+      } else {
+        box.innerHTML = "";
+        res.textContent = "We couldn't verify you. Move your mouse naturally and try again.";
+        res.className = "result bad"; signals.t0 = performance.now() - 1500;
+      }
+    }, 1100);
+  };
+  box.addEventListener("click", run);
+  box.addEventListener("keydown", e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); run(); } });
+};
+
+/* 2) Distorted text. Random characters (no look-alikes), per-glyph rotation/scale/offset,
+      sine wave warp, noise lines and dots, drawn to a canvas so the answer is never in the DOM. */
+Captcha.text = (el, done) => {
+  el.innerHTML = `
+    <div class="cap-head"><span>Type the characters you see</span><button type="button" class="re">↻ New</button></div>
+    <canvas class="txt" width="240" height="80"></canvas>
+    <div class="cap-row"><input type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Characters" aria-label="Captcha characters" maxlength="8"><button type="button" class="vf">Verify</button></div>
+    <div class="result" aria-live="polite"></div>`;
+  const cv = $("canvas", el), ctx = cv.getContext("2d"), inp = $("input", el), res = $(".result", el);
+  const ALPHA = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let answer = "", tries = 0;
+  const draw = () => {
+    answer = Array.from({ length: 5 }, () => pick([...ALPHA])).join("");
+    const W = cv.width, H = cv.height;
+    ctx.clearRect(0, 0, W, H);
+    const g = ctx.createLinearGradient(0, 0, W, H); g.addColorStop(0, "#e9efe9"); g.addColorStop(1, "#f3e8dc");
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    for (let i = 0; i < 5; i++) { ctx.strokeStyle = `hsla(${rnd(0, 360)},45%,40%,.55)`; ctx.lineWidth = rnd(1, 2); ctx.beginPath(); ctx.moveTo(rnd(0, W), rnd(0, H)); ctx.bezierCurveTo(rnd(0, W), rnd(0, H), rnd(0, W), rnd(0, H), rnd(0, W), rnd(0, H)); ctx.stroke(); }
+    const off = document.createElement("canvas"); off.width = W; off.height = H;
+    const o = off.getContext("2d"); o.textBaseline = "middle"; o.textAlign = "center";
+    [...answer].forEach((ch, i) => {
+      o.save(); o.translate(28 + i * 46 + rnd(-4, 4), H / 2 + rnd(-8, 8));
+      o.rotate((rnd(-28, 28) * Math.PI) / 180); const s = rnd(90, 125) / 100; o.scale(s, s);
+      o.font = `bold ${pick([36, 40])}px ${pick(["Georgia", "Courier New", "Trebuchet MS", "Verdana"])}`;
+      o.fillStyle = `hsl(${rnd(0, 360)},50%,28%)`; o.fillText(ch, 0, 0); o.restore();
+    });
+    const A = rnd(3, 5), P = rnd(30, 50), ph = Math.random() * 6;   // wave distortion, column by column
+    for (let x = 0; x < W; x++) ctx.drawImage(off, x, 0, 1, H, x, Math.sin(x / P * 6.28 + ph) * A, 1, H);
+    for (let i = 0; i < 70; i++) { ctx.fillStyle = `hsla(${rnd(0, 360)},40%,35%,.5)`; ctx.fillRect(rnd(0, W), rnd(0, H), 2, 2); }
+    inp.value = "";
+  };
+  const verify = () => {
+    if (inp.value.trim().toUpperCase() === answer) { res.textContent = "Verified."; res.className = "result good"; inp.disabled = true; $(".vf", el).disabled = true; $(".re", el).disabled = true; done(true); }
+    else { tries++; res.textContent = tries >= 3 ? "Incorrect. Here's a fresh one." : "Incorrect, try again."; res.className = "result bad"; draw(); }
+  };
+  $(".re", el).onclick = draw; $(".vf", el).onclick = verify;
+  inp.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); verify(); } });
+  draw();
+};
+
+/* 3) Image-grid "select all" (reCAPTCHA v2 style). 3x3 tiles, 3-4 of which match the category.
+      Pass requires the exact set; no partial credit. */
+Captcha.grid = (el, done) => {
+  const SETS = {
+    vehicles: ["🚗", "🚌", "🚕", "🚓", "🚜", "🚲"],
+    animals:  ["🐶", "🐱", "🐴", "🐘", "🦊", "🐢"],
+    food:     ["🍕", "🍎", "🍔", "🍩", "🥐", "🍇"],
+    weather:  ["☀️", "🌧️", "❄️", "⛈️", "🌈", "🌪️"],
+    buildings:["🏠", "🏢", "🏰", "⛪", "🏭", "🏥"],
+  };
+  const render = () => {
+    const names = Object.keys(SETS), target = pick(names);
+    const hits = shuffle(SETS[target]).slice(0, rnd(3, 4));
+    const others = shuffle(names.filter(n => n !== target).flatMap(n => SETS[n])).slice(0, 9 - hits.length);
+    const tiles = shuffle([...hits.map(e => ({ e, ok: 1 })), ...others.map(e => ({ e, ok: 0 }))]);
+    el.innerHTML = `
+      <div class="prompt"><small>Select all squares with</small><b>${target}</b></div>
+      <div class="grid">${tiles.map((t, i) => `<button type="button" class="tile" aria-pressed="false" aria-label="Tile ${i + 1}" data-ok="${t.ok}">${t.e}</button>`).join("")}</div>
+      <div class="cap-row"><button type="button" class="vf">Verify</button><button type="button" class="re">↻ New challenge</button></div>
+      <div class="result" aria-live="polite"></div>`;
+    el.querySelectorAll(".tile").forEach(b => b.onclick = () => b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") !== "true"));
+    $(".re", el).onclick = render;
+    $(".vf", el).onclick = () => {
+      const t = [...el.querySelectorAll(".tile")];
+      if (t.every(b => (b.getAttribute("aria-pressed") === "true") === (b.dataset.ok === "1"))) {
+        t.forEach(b => b.disabled = true); $(".vf", el).disabled = true; $(".re", el).disabled = true;
+        $(".result", el).textContent = "Verified."; $(".result", el).className = "result good"; done(true);
+      } else { $(".result", el).textContent = "Not quite. A new challenge was loaded."; setTimeout(() => { render(); $(".result", el).textContent = "Not quite. A new challenge was loaded."; $(".result", el).className = "result bad"; }, 0); }
+    };
+  };
+  render();
+};
+
+/* 4) Slider puzzle. The scene is drawn on canvas, a jigsaw-shaped piece is cut out of it and
+      the hole is shaded. The user drags the piece into the hole. Besides the position match,
+      the drag trace must have enough samples and take more than a split second, since bots
+      tend to teleport the handle. */
+Captcha.slider = (el, done) => {
+  const W = 300, H = 150, S = 44, K = 9;   // canvas size, piece size, knob radius
+  el.innerHTML = `
+    <div class="cap-head"><span>Drag the slider to complete the picture</span><button type="button" class="re">↻ New</button></div>
+    <div class="puz"><canvas class="bg" width="${W}" height="${H}"></canvas><canvas class="piece" width="${S + K * 2}" height="${H}"></canvas></div>
+    <div class="track"><div class="fill"></div><div class="knob" role="slider" tabindex="0" aria-label="Puzzle slider" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">➜</div><div class="lbl">Slide to fit</div></div>
+    <div class="result" aria-live="polite"></div>`;
+  const bg = $(".bg", el), pc = $(".piece", el), knob = $(".knob", el), fill = $(".fill", el), track = $(".track", el), res = $(".result", el), lbl = $(".lbl", el);
+  const maxX = W - S - K * 2, trackMax = () => track.clientWidth - 40;
+  let tx, ty, x = 0, dragging = false, samples = 0, t0 = 0, solved = false;
+  const shape = (c, ox, oy) => {          // square with a knob on the right edge
+    c.beginPath(); c.moveTo(ox, oy); c.lineTo(ox + S, oy); c.lineTo(ox + S, oy + S / 2 - K);
+    c.arc(ox + S, oy + S / 2, K, -Math.PI / 2, Math.PI / 2, false); c.lineTo(ox + S, oy + S); c.lineTo(ox, oy + S); c.closePath();
+  };
+  const scene = () => {
+    const c = bg.getContext("2d"); c.clearRect(0, 0, W, H);
+    const h = rnd(0, 360), g = c.createLinearGradient(0, 0, W, H);
+    g.addColorStop(0, `hsl(${h},60%,70%)`); g.addColorStop(1, `hsl(${(h + 70) % 360},55%,45%)`);
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+    for (let i = 0; i < 14; i++) { c.fillStyle = `hsla(${rnd(0, 360)},65%,${rnd(30, 80)}%,.65)`; c.beginPath();
+      if (i % 2) c.arc(rnd(0, W), rnd(0, H), rnd(12, 34), 0, 7); else c.rect(rnd(0, W), rnd(0, H), rnd(20, 60), rnd(20, 60)); c.fill(); }
+    tx = rnd(110, maxX + K - 4); ty = rnd(14, H - S - 14); x = 0;
+    // cut the piece from the scene, then shade the hole
+    const p = pc.getContext("2d"); p.clearRect(0, 0, pc.width, H);
+    p.save(); p.translate(K - tx, 0); p.beginPath(); shape(p, tx, ty); p.restore();
+    p.save(); p.beginPath(); shape(p, K, ty); p.clip(); p.drawImage(bg, tx - K, 0, pc.width, H, 0, 0, pc.width, H); p.restore();
+    p.lineWidth = 2; p.strokeStyle = "rgba(255,255,255,.9)"; shape(p, K, ty); p.stroke();
+    c.save(); shape(c, tx, ty); c.fillStyle = "rgba(0,0,0,.45)"; c.fill(); c.restore();
+    set(0);
+  };
+  const set = px => { x = px; const f = px / trackMax();
+    knob.style.transform = `translateX(${px}px)`; fill.style.width = px + 40 + "px"; pc.style.transform = `translateX(${f * maxX}px)`;
+    knob.setAttribute("aria-valuenow", Math.round(f * 100)); lbl.style.opacity = px > 5 ? 0 : 1; };
+  const reset = (msg) => { res.textContent = msg || ""; res.className = "result" + (msg ? " bad" : ""); scene(); samples = 0; };
+  const finish = () => {
+    if (solved) return; dragging = false;
+    const px = (x / trackMax()) * maxX + K, dt = performance.now() - t0;   // piece's left edge (incl. knob pad) vs hole
+    const aligned = Math.abs((x / trackMax()) * maxX - (tx - K)) <= 6 || Math.abs(px - tx) <= 6;
+    if (aligned && samples >= 5 && dt > 350) {
+      solved = true; res.textContent = "Verified."; res.className = "result good"; knob.style.cursor = "default"; done(true);
+    } else if (aligned) { reset("Too fast. Please drag it by hand."); }
+    else { reset("Didn't line up. Try again."); }
+  };
+  const move = clientX => { const r = track.getBoundingClientRect(); set(Math.max(0, Math.min(trackMax(), clientX - r.left - 20))); samples++; };
+  knob.addEventListener("pointerdown", e => { if (solved) return; dragging = true; samples = 0; t0 = performance.now(); knob.setPointerCapture(e.pointerId); e.preventDefault(); });
+  knob.addEventListener("pointermove", e => { if (dragging) move(e.clientX); });
+  knob.addEventListener("pointerup", finish); knob.addEventListener("pointercancel", () => { dragging = false; });
+  knob.addEventListener("keydown", e => {   // keyboard fallback for accessibility
+    if (solved) return;
+    if (e.key === "ArrowRight" || e.key === "ArrowLeft") { if (!t0 || !samples) t0 = performance.now() - 400; set(Math.max(0, Math.min(trackMax(), x + (e.key === "ArrowRight" ? 6 : -6)))); samples++; e.preventDefault(); }
+    if (e.key === "Enter") finish();
+  });
+  $(".re", el).onclick = () => { if (!solved) reset(); };
+  scene();
+};
+
+/* 5) Rotate-to-upright. An asymmetric picture is shown at a random angle; the user rotates it
+      with a slider until it stands upright. Easy for humans (we know which way is "up"), hard
+      to brute-force without an image classifier. Tolerance is +-12 degrees. */
+Captcha.rotate = (el, done) => {
+  const ITEMS = ["🐧", "🦒", "🌲", "🏠", "🚶", "🐓", "🗼", "🕯️", "🌵", "🦩"];
+  el.innerHTML = `
+    <div class="cap-head"><span>Rotate the picture so it stands upright</span><button type="button" class="re">↻ New</button></div>
+    <div class="dial"><span></span></div>
+    <div class="cap-row"><input type="range" min="0" max="360" value="0" aria-label="Rotation"><button type="button" class="vf">Verify</button></div>
+    <div class="result" aria-live="polite"></div>`;
+  const span = $(".dial span", el), rng = $("input", el), res = $(".result", el);
+  let start = 0;
+  const apply = () => { span.style.transform = `rotate(${(start + +rng.value) % 360}deg)`; };
+  const fresh = () => { span.textContent = pick(ITEMS); start = rnd(60, 300); rng.value = 0; apply(); };
+  rng.addEventListener("input", apply);
+  $(".re", el).onclick = fresh;
+  $(".vf", el).onclick = () => {
+    const a = (start + +rng.value) % 360, d = Math.min(a, 360 - a);
+    if (d <= 12) { res.textContent = "Verified."; res.className = "result good"; rng.disabled = true; $(".vf", el).disabled = true; $(".re", el).disabled = true; done(true); }
+    else { res.textContent = "Not upright yet. A new picture was loaded."; res.className = "result bad"; fresh(); }
+  };
+  fresh();
+};
+
+/* ============================================================
+   SURVEY DEFINITION: 13 steps, 5 of them captchas
+   ============================================================ */
+const likert = (name, rows) => `
+  <table class="lk"><thead><tr><th></th><th>Poor</th><th>Fair</th><th>Good</th><th>Great</th><th>Excellent</th></tr></thead><tbody>
+  ${rows.map(([k, label]) => `<tr><td>${label}</td>${[1, 2, 3, 4, 5].map(n => `<td><input type="radio" name="${name}_${k}" value="${n}" required aria-label="${label}: ${n} of 5"></td>`).join("")}</tr>`).join("")}
+  </tbody></table>`;
+const radios = (name, list) => `<div class="opts">${list.map((t, i) => `<label class="opt"><input type="radio" name="${name}" value="${esc(t)}" ${i === 0 ? "required" : ""}> ${esc(t)}</label>`).join("")}</div>`;
+const checks = (name, list) => `<div class="opts">${list.map(t => `<label class="opt"><input type="checkbox" name="${name}" value="${esc(t)}"> ${esc(t)}</label>`).join("")}</div>`;
+
+const steps = [
+  { id: "welcome", title: "Welcome", lead: "This survey takes about 5 minutes. There are 13 short steps and a few quick security checks along the way.",
+    html: () => `<label class="opt"><input type="checkbox" name="consent" value="yes" required> I agree to take part and understand my answers are anonymous.</label>` },
+  { id: "about", title: "About you", lead: "A few basics so we can group responses.",
+    html: () => `
+      <label class="f" for="name">First name</label><input type="text" id="name" name="name" required maxlength="40">
+      <label class="f" for="email">Email</label><input type="email" id="email" name="email" required>
+      <label class="f" for="age">Age group</label>
+      <select id="age" name="age" required><option value="">Select…</option><option>Under 18</option><option>18–24</option><option>25–34</option><option>35–44</option><option>45–54</option><option>55+</option></select>` },
+  { id: "cap1", captcha: "checkbox", title: "Quick check", lead: "Please confirm you're a person." },
+  { id: "usage", title: "How you use us", lead: "Tell us how you shop with Northwind.",
+    html: () => `<label class="f">How often do you order?</label>${radios("frequency", ["Weekly", "Monthly", "A few times a year", "This is my first time"])}
+      <label class="f">What do you usually buy? <span class="hint">(pick any)</span></label>${checks("categories", ["Electronics", "Home & garden", "Clothing", "Books", "Groceries"])}` },
+  { id: "cap2", captcha: "text", title: "Security check", lead: "Type the distorted characters to continue." },
+  { id: "ratings", title: "Rate your experience", lead: "One answer per row.",
+    html: () => likert("rate", [["site", "Website ease of use"], ["price", "Prices"], ["ship", "Delivery speed"], ["support", "Customer support"]]) },
+  { id: "cap3", captcha: "grid", title: "Security check", lead: "Pick the matching images." },
+  { id: "feedback", title: "In your own words", lead: "What's one thing we should change?",
+    html: () => `<label class="f" for="fb">Your feedback</label><textarea id="fb" name="feedback" required minlength="10" maxlength="600" placeholder="At least 10 characters"></textarea>` },
+  { id: "cap4", captcha: "slider", title: "Security check", lead: "Complete the puzzle to continue." },
+  { id: "nps", title: "Recommendation", lead: "How likely are you to recommend us to a friend?",
+    html: () => `<div class="scale">${Array.from({ length: 11 }, (_, i) => `<label><input type="radio" name="nps" value="${i}" required>${i}</label>`).join("")}</div>
+      <div style="display:flex;justify-content:space-between" class="hint"><span>Not likely</span><span>Very likely</span></div>` },
+  { id: "cap5", captcha: "rotate", title: "Last security check", lead: "One more, then you're almost done." },
+  { id: "contact", title: "Stay in touch", lead: "Optional, but helpful.",
+    html: () => `<label class="f">Can we follow up?</label>${radios("followup", ["Yes, by email", "Yes, by phone", "No thanks"])}
+      <label class="f"><input type="checkbox" name="newsletter" value="yes"> Send me the newsletter</label>` },
+  { id: "review", title: "Review and submit", lead: "Check your answers, then submit.", html: () => `<dl class="sum" id="sum"></dl>` },
+];
+
+/* ============================================================
+   ENGINE
+   ============================================================ */
+const KEY = "survey-demo-v1";
+const saved = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })();
+const state = { i: Math.min(saved.i || 0, steps.length - 1), answers: saved.answers || {}, started: saved.started || Date.now(), passed: {}, fails: 0 };
+const persist = () => { try { localStorage.setItem(KEY, JSON.stringify({ i: state.i, answers: state.answers, started: state.started })); } catch {} };
+const card = $("#card");
+
+function collect(form) {
+  const fd = new FormData(form), out = {};
+  for (const [k, v] of fd.entries()) { if (k === "website") continue; (out[k] ??= []).push(v); }
+  return out;
+}
+function restore(form, id) {
+  const a = state.answers[id]; if (!a) return;
+  for (const [k, vals] of Object.entries(a)) {
+    form.querySelectorAll(`[name="${k}"]`).forEach(f => {
+      if (f.type === "radio" || f.type === "checkbox") f.checked = vals.includes(f.value); else f.value = vals[0];
+    });
+  }
+}
+
+function render() {
+  const s = steps[state.i], n = steps.length;
+  $("#count").textContent = `Step ${state.i + 1} of ${n}`;
+  $("#fill").style.width = (state.i / n) * 100 + "%";
+  $(".bar").setAttribute("aria-valuenow", Math.round((state.i / n) * 100));
+  const last = state.i === n - 1;
+  card.innerHTML = `
+    ${s.captcha ? '<span class="tag cap">Verification</span>' : `<span class="tag">Section ${state.i + 1}</span>`}
+    <h1 tabindex="-1">${s.title}</h1><p class="lead">${s.lead}</p>
+    <div id="body">${s.captcha ? '<div class="cap-box" id="cap"></div>' : s.html()}</div>
+    <div class="err" id="err" role="alert"></div>
+    <div class="nav"><button type="button" id="back" ${state.i === 0 ? "disabled" : ""}>← Back</button>
+      <button type="submit" class="primary" id="next" ${s.captcha ? "disabled" : ""}>${last ? "Submit survey" : "Next →"}</button></div>`;
+  $("h1", card).focus({ preventScroll: true });
+  if (s.captcha) {
+    if (state.passed[s.id]) { $("#cap").innerHTML = '<p class="okmsg">✓ Already verified</p>'; $("#next").disabled = false; }
+    else Captcha[s.captcha]($("#cap"), ok => { if (ok) { state.passed[s.id] = true; $("#next").disabled = false; $("#err").textContent = ""; } });
+  } else {
+    restore(card, s.id);
+    if (s.id === "review") summary();
+  }
+  $("#back").onclick = () => go(-1);
+}
+
+function summary() {
+  const rows = [];
+  for (const [id, a] of Object.entries(state.answers)) for (const [k, v] of Object.entries(a)) rows.push(`<dt>${esc(k)}</dt><dd>${esc(v.join(", "))}</dd>`);
+  $("#sum").innerHTML = rows.join("") || "<dt>No answers</dt><dd>-</dd>";
+}
+
+function go(d) {
+  const s = steps[state.i];
+  if (!s.captcha && s.id !== "review") state.answers[s.id] = collect(card);
+  state.i = Math.max(0, Math.min(steps.length - 1, state.i + d)); persist(); render(); scrollTo({ top: 0 });
+}
+
+card.addEventListener("submit", e => {
+  e.preventDefault();
+  const s = steps[state.i], err = $("#err");
+  if (s.captcha) { if (!state.passed[s.id]) { err.textContent = "Complete the verification first."; return; } return go(1); }
+  const bad = card.querySelector(":invalid");
+  if (bad) { err.textContent = bad.validationMessage || "Please complete this question."; bad.focus(); return; }
+  err.textContent = "";
+  if (state.i === steps.length - 1) return finish();
+  go(1);
+});
+
+function finish() {
+  const secs = Math.round((Date.now() - state.started) / 1000);
+  localStorage.removeItem(KEY);
+  $("#fill").style.width = "100%"; $("#count").textContent = "Complete";
+  card.innerHTML = `<span class="tag">Done</span><h1 tabindex="-1">Thank you!</h1>
+    <p class="lead">Your responses were recorded (locally, in this demo). You finished in ${Math.floor(secs / 60)}m ${secs % 60}s and passed ${Object.keys(state.passed).length} verification checks.</p>
+    <div class="nav"><span></span><button type="button" class="primary" id="again">Start over</button></div>`;
+  $("h1", card).focus(); $("#again").onclick = () => { state.i = 0; state.answers = {}; state.passed = {}; state.started = Date.now(); render(); };
+}
+
+render();
+</script>
+</body>
+</html>
