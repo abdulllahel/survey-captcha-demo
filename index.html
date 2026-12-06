@@ -455,6 +455,21 @@ Captcha.tone = (el, done) => {
    score >= 60 flags the response. All checks run in the browser, so a real deployment must
    also score and verify on the server; these are heuristics, not proof.
    ============================================================ */
+/* TEST MODE (staging only). Two separate switches, both inert unless the guard below passes:
+     ?testmode=1                 relaxes the minimum-seconds-per-step gate and the "type it yourself" check;
+     ?testmode=1&captcha=skip    also skips the verification (CAPTCHA) steps.
+   Everything else stays on: honeypots, cross-field checks and the integrity monitor, which still scores and lists every
+   signal. A banner is shown, and the final report says which test switches were used.
+   GUARD: DEPLOY_ENV must not be "production" AND the page must be served from localhost / 127.0.0.1 / ::1. Set DEPLOY_ENV
+   to "production" in any real deployment: test mode is then impossible even if someone adds the URL parameters.
+   There is no server in this demo; a real backend must enforce the same rule server-side (test tokens only in staging). */
+const DEPLOY_ENV = "staging";
+const LOCAL_HOST = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+const ALLOW_TEST_MODE = DEPLOY_ENV !== "production" && LOCAL_HOST;
+const QS = (() => { try { return new URLSearchParams(location.search); } catch { return new URLSearchParams(""); } })();
+const TEST = ALLOW_TEST_MODE && QS.get("testmode") === "1";
+const TEST_CAPTCHA = TEST && QS.get("captcha") === "skip";
+
 const Guard = (() => {
   const pts = {}, why = {};
   const S = { untrusted: 0, noMove: 0, center: 0, linear: 0, moves: 0, path: [], keys: [], blurs: 0, paste: 0, dwell: [] };
@@ -584,7 +599,7 @@ function typingCheck(el, minWords, label) {
   if (w.length < minWords) return `${label}: please write at least ${minWords} words (you have ${w.length}).`;
   if (state.typed[el.name] === el.value) return "";           // already verified earlier (e.g. user came back)
   const t = el._t || { n: 0, first: 0, last: 0 };
-  if (t.n < Math.max(6, w.length * 0.8) || t.last - t.first < w.length * 300) return `${label}: this looks auto-filled. Please type it out yourself.`;
+  if (!TEST && (t.n < Math.max(6, w.length * 0.8) || t.last - t.first < w.length * 300)) return `${label}: this looks auto-filled. Please type it out yourself.`;
   state.typed[el.name] = el.value; persist(); return "";
 }
 
@@ -827,7 +842,12 @@ function render() {
   $("h1", card).focus({ preventScroll: true });
   Guard.setHuman(false);
   if (s.captcha) {
-    if (state.passed[s.id]) { $("#cap").innerHTML = '<p class="okmsg">✓ Already verified</p>'; $("#next").disabled = false; }
+    if (TEST_CAPTCHA) {
+      $("#cap").innerHTML = '<p class="okmsg">TEST MODE: this check was skipped (staging only).</p>';
+      state.passed[s.id] = true; persist(); $("#next").disabled = false;
+      Guard.add("test_check_skipped", 0, "A verification step was skipped by test mode (staging only)");
+    }
+    else if (state.passed[s.id]) { $("#cap").innerHTML = '<p class="okmsg">✓ Already verified</p>'; $("#next").disabled = false; }
     else Captcha[s.captcha]($("#cap"), ok => { if (ok) { Guard.captcha(s.id, Date.now() - state.t0); state.passed[s.id] = true; persist(); $("#next").disabled = false; $("#err").textContent = ""; } });
   } else {
     const sv = state.answers[s.id] || {};
@@ -857,7 +877,7 @@ card.addEventListener("submit", e => {
   if (bad) { err.textContent = bad.validationMessage || "Please complete this question."; bad.focus(); return; }
   Guard.audit(card);
   const need = s.minSecs ?? 4;
-  if (Date.now() - state.t0 < need * 1000) { err.textContent = "Please take a moment to read and answer the questions."; return; }
+  if (!TEST && Date.now() - state.t0 < need * 1000) { err.textContent = "Please take a moment to read and answer the questions."; return; }
   const problem = s.validate ? s.validate(card) : "";
   if (problem) { err.textContent = problem; return; }
   err.textContent = "";
@@ -884,11 +904,19 @@ function finish(flagged) {
   card.innerHTML = `<span class="tag">${flagged ? "Held for review" : "Done"}</span><h1 tabindex="-1">${flagged ? "Response flagged" : "Thank you!"}</h1>
     <p class="lead">${flagged ? "Our integrity checks suspect automated or AI-assisted completion, so this response was not accepted and is held for manual review."
       : `Your responses were recorded (locally, in this demo). You finished in ${Math.floor(secs / 60)}m ${secs % 60}s and passed ${Object.keys(state.passed).length} verification checks.`}</p>
+    ${TEST ? `<p class="lead"><b>Test mode was on:</b> the minimum-time and typed-text gates were relaxed${TEST_CAPTCHA ? ", and the verification steps were skipped" : ""} for this run.</p>` : ""}
     <div class="sub"><b>Integrity report:</b> risk ${Guard.score()}/100 (${Guard.level()})<ul class="sig">${sig.map(x => `<li><b>+${x.p}</b> ${esc(x.w)}</li>`).join("") || "<li>No suspicious signals</li>"}</ul></div>
     <div class="nav"><span></span><button type="button" class="primary" id="again">Start over</button></div>`;
   $("h1", card).focus(); $("#again").onclick = () => { location.reload(); };
 }
 
+if (TEST) {
+  const b = document.createElement("div");
+  b.setAttribute("role", "status");
+  b.style.cssText = "background:#fff3cd;color:#664d03;border:1px solid #ffecb5;padding:8px 12px;margin:0 0 10px;border-radius:8px;font:600 13px system-ui";
+  b.textContent = "TEST MODE" + (TEST_CAPTCHA ? " (checks skipped)" : "") + ": the minimum-time and typed-text gates are off. All other checks and the integrity monitor still run. Not for real respondents.";
+  document.querySelector("main").prepend(b);
+}
 render();
 </script>
 </body>
